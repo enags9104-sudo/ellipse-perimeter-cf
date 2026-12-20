@@ -1,0 +1,276 @@
+\documentclass[11pt,a4paper]{ctexart}
+
+\usepackage[margin=2.2cm,top=2.2cm,bottom=2.2cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{hyperref}
+
+\definecolor{accent}{HTML}{145DA0}
+\definecolor{muted}{HTML}{555555}
+\definecolor{codebg}{HTML}{F5F7FA}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=accent,
+  urlcolor=accent,
+  citecolor=accent,
+  pdftitle={一个仅含整数1与4、零开方的椭圆周长近似公式及其精度机理分析}
+}
+
+\lstset{
+  language=Python,
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{black!15},
+  breaklines=true,
+  showstringspaces=false,
+  xleftmargin=1em,
+  xrightmargin=1em,
+  aboveskip=0.8em,
+  belowskip=0.8em
+}
+
+\setlength{\parskip}{0.45em}
+\renewcommand{\arraystretch}{1.2}
+
+\title{\textbf{一个仅含整数 1 与 4、零开方的椭圆周长近似公式及其精度机理分析}\\[0.4em]
+\large\color{muted} 与拉马努金第二公式共享全局最大相对误差上界 $1 - 7\pi/22 \approx 4.023\times 10^{-4}$ 的极简连分式}
+\author{计算实验与符号回归研究笔记}
+\date{2026 年 12 月}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+椭圆周长无法用初等函数精确表示，经典高精度近似公式以拉马努金第二公式（Ramanujan II）最为著名，但该公式包含一次平方根运算且表达式树节点数为 14。本文报告一个通过符号回归（遗传编程）结合整数网格约束与代数化简得到的极简无量纲修正因子公式：
+\[
+f^*(h) = 1 + \frac{h}{4 - \dfrac{h}{4 - h}} = \frac{16 - h - h^2}{16 - 5h},
+\qquad h = \left(\frac{a-b}{a+b}\right)^2 \in [0, 1),
+\]
+进而给出椭圆周长近似 $C^*(a,b) = \pi(a+b)\,f^*(h)$。该公式\textbf{仅使用整数 $1$ 和 $4$、不含任何开方运算、表达式树仅 9 个节点}。在数学结构上，它不同于 Gauss--Kummer 级数的任何标准 Padé 逼近，其全局最大相对误差甚至优于更高阶的 Padé $[3/2]$。通过级数展开与数值验算表明：
+\begin{enumerate}
+  \item 在 $h = 0$ 处，它不仅精确匹配 $h^0, h^1, h^2$ 项，还意外精确命中 $h^4$ 项（$25/16384$），并使 $h^3$ 项正偏差（$+1/1024$）与 $h^5$ 及更高阶负偏差产生显著抵消；
+  \item 在极扁极限 $h \to 1^-$ 处，它收敛至 $\frac{14}{11} = \frac{4}{22/7}$，与拉马努金第二公式的极限值完全相同；
+  \item 在整个区间 $h \in [0, 1)$ 上，其绝对相对误差恒不超过 $1 - \frac{7\pi}{22} \approx 4.0234 \times 10^{-4}$（$0.0402\%$），且在 $h > 0.8853$（即轴比 $a:b > 32.2$）的极扁区域内，其逐点误差严格小于拉马努金第二公式。
+\end{enumerate}
+
+\noindent\textbf{关键词：} 椭圆周长；Gauss--Kummer 级数；连分数截断；拉马努金第二公式；Padé 逼近；符号回归
+\end{abstract}
+
+\section{文献查重说明（Prior-Art Check）}
+
+在成文前，本文针对以下等价形式与关键词进行了公开文献检索（覆盖 arXiv、ebyte.it / Sýkora 椭圆周长近似库、numericana.com / Michon 专题、ResearchGate 及 Wikipedia 等公开来源）：
+\begin{itemize}
+  \item 连分式形式：\texttt{1 + h / (4 - h / (4 - h))}、\texttt{4 - h/(4 - h)}
+  \item 有理式形式：\texttt{1 + h*(4 - h)/(16 - 5h)}、\texttt{(16 - h - h\^{}2)/(16 - 5h)}、\texttt{16 - 5h}
+  \item 经典文献族：Ramanujan I/II、Padé $[1/1]$（Selmer）、$[1/2]$（Michon）、$[2/1]$、$[2/2]$（Jacobsen--Waadeland）、$[3/2]$、Cantrell、Villarino、Sýkora
+\end{itemize}
+
+\textbf{查重结论：}
+\begin{enumerate}
+  \item 在上述可检索的公开英文/数学参考资料中，\textbf{未发现 $f^*(h) = 1 + \frac{h}{4 - \frac{h}{4 - h}} = \frac{16 - h - h^2}{16 - 5h}$ 作为椭圆周长近似公式的直接记载}；
+  \item 经符号计算精确核验，\textbf{它不属于 Gauss--Kummer 级数的任何标准 Padé 逼近}（标准 Padé $[2/1]$ 为 $\frac{64 - 3h^2}{64 - 16h}$，最大相对误差 $1.890\times 10^{-3}$，比 $f^*$ 差 4.7 倍）；
+  \item 与既有文献存在联系的部分是端点值 $f^*(1) = \frac{14}{11}$，该常数此前已出现在拉马努金第二公式的极扁极限及误差界文献中（$\frac{4}{\pi} - \frac{14}{11}$）。
+\end{enumerate}
+
+\begin{quote}\small\color{muted}
+\textbf{说明：} 公开网络检索无法穷尽所有未数字化教材、内部讲义、代码仓库或冷门期刊，因此本文定位为“基于公开文献查重未见重复的短篇研究笔记”。
+\end{quote}
+
+\section{问题定义与无量纲化}
+
+设椭圆半长轴为 $a$、半短轴为 $b$，满足 $a \ge b > 0$。定义无量纲形状参数：
+\[
+h = \left(\frac{a-b}{a+b}\right)^2 \in [0, 1).
+\]
+椭圆的真实周长为
+\[
+C_{\text{true}}(a,b) = 4a\,E\!\left(1 - \frac{b^2}{a^2}\right),
+\]
+其中 $E(\cdot)$ 为第二类完全椭圆积分。引入无量纲修正因子 $f(h) = \frac{C_{\text{true}}(a,b)}{\pi(a+b)}$，其精确展开由 Gauss--Kummer 级数给出：
+\[
+f(h) = \sum_{n=0}^{\infty} \binom{1/2}{n}^{\!2} h^n
+= 1 + \frac{1}{4}h + \frac{1}{64}h^2 + \frac{1}{256}h^3 + \frac{25}{16384}h^4 + \frac{49}{65536}h^5 + \cdots.
+\]
+该级数在两端具有简洁值：$f(0) = 1$（圆），$f(1) = \frac{4}{\pi} \approx 1.2732395447$（退化为线段）。
+
+\section{主公式及其等价形式}
+
+本文研究的近似公式为：
+\begin{equation}
+f^*(h) = 1 + \frac{h}{4 - \dfrac{h}{4 - h}}.
+\end{equation}
+
+\subsection{代数等价形式}
+\begin{itemize}
+  \item \textbf{单次除法有理式（最低算子代价）：}
+  \begin{equation}
+  f^*(h) = 1 + \frac{h(4 - h)}{16 - 5h} = \frac{16 - h - h^2}{16 - 5h}.
+  \end{equation}
+  \item \textbf{用 $a, b$ 直接表示}（令 $s = (a+b)^2,\; d = (a-b)^2$）：
+  \begin{equation}
+  C^*(a,b) = \pi(a+b)\left(1 + \frac{d(4s - d)}{s(16s - 5d)}\right).
+  \end{equation}
+  \item \textbf{展开为单项分式：}
+  \begin{equation}
+  C^*(a,b) = \pi\,\frac{14(a^4 + b^4) + 68ab(a^2 + b^2) + 92a^2b^2}{(a+b)\bigl(11(a^2 + b^2) + 42ab\bigr)}.
+  \end{equation}
+\end{itemize}
+
+\subsection{一行代码实现}
+\begin{lstlisting}
+h = ((a - b) / (a + b)) ** 2
+C = math.pi * (a + b) * (1 + h / (4 - h / (4 - h)))
+\end{lstlisting}
+该实现无需调用 \texttt{sqrt} 或任何超越函数，也无需存储长浮点常数。
+
+\section{为什么它如此简洁且准确？}
+
+\subsection{与真连分数的关系}
+将 Gauss--Kummer 级数展开为 C-连分数 $f(h) = 1 + \frac{h}{a_1 - \frac{h}{a_2 - \frac{h}{a_3 - \cdots}}}$，经精确有理数运算得到前 8 个分母系数：
+\[
+a_1 = 4,\quad a_2 = 4,\quad a_3 = \frac{4}{3},\quad a_4 = 4,\quad
+a_5 = \frac{12}{11},\quad a_6 = \frac{484}{115},\quad
+a_7 = \frac{158700}{160897},\quad a_8 = \frac{855796516}{193997065}.
+\]
+对比式 (1) 可以看出：$f^*(h)$ \textbf{精确保留了前两层常数 $a_1 = a_2 = 4$}，并将后面从 $a_3 = \frac{4}{3} \approx 1.333$ 开始不断略微下降的无穷尾巴直接替换为了常数 $1$（即 $\frac{h}{1} = h$）。
+
+反观若机械地无限重复 ``$4 - h/(4 - \cdots)$''，其极限满足 $x = \frac{h}{4-x}$，闭式解为：
+\[
+g_\infty(h) = 3 - \sqrt{4 - h}.
+\]
+这恰好是拉马努金\textbf{第一}近似公式（以 $h$ 表示）的常见等价形态，其在 $h = 1$ 处只收敛到 $3 - \sqrt{3} \approx 1.26795$，最大相对误差高达 $4.155\times 10^{-3}$（比 3 层截断的 $f^*$ 差了 $10.3$ 倍）。
+
+\subsection{四重阶数匹配与正负抵消}
+将式 (2) 展开为 $1 + \frac{1}{4}\sum_{n\ge 1} \left(\frac{5}{16}\right)^{n-1} h^n - \frac{1}{16}\sum_{n\ge 2}\left(\frac{5}{16}\right)^{n-2} h^n$，与真级数逐项对比见表~\ref{tab:taylor}。
+
+\begin{table}[H]
+\centering
+\caption{$f^*(h)$ 与 Gauss--Kummer 真级数的逐项展开系数对比}
+\label{tab:taylor}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+幂次 & 真级数系数 $c_n$ & $f^*(h)$ 展开系数 $c_n^*$ & 差值 $c_n^* - c_n$ \\
+\midrule
+$h^0$ & $1$ & $1$ & \textbf{0} \\
+$h^1$ & $1/4$ & $1/4$ & \textbf{0} \\
+$h^2$ & $1/64$ & $1/64$ & \textbf{0} \\
+$h^3$ & $1/256$ & $5/1024$ & $+1/1024\ (+9.766\times 10^{-4})$ \\
+$h^4$ & $\mathbf{25/16384}$ & $\mathbf{25/16384}$ & \textbf{0} \\
+$h^5$ & $49/65536$ & $125/262144$ & $-71/262144\ (-2.708\times 10^{-4})$ \\
+$h^6$ & --- & --- & $-1139/4194304\ (-2.716\times 10^{-4})$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+这是一个少见的代数巧合：虽然 $f^*(h)$ 的 $h^3$ 项存在小幅正偏差，但 \textbf{$h^4$ 项却精确归零}，而 $h^5$ 及后续项转为负偏差，使整条误差曲线在中间段仅形成一个低矮的正向鼓包（峰值 $+1.965\times 10^{-4}$，位于 $h \approx 0.7583$），并在 $h \approx 0.9273$ 处穿过零点。
+
+\subsection{右端点锁定与全局误差上界}
+当 $h \to 1^-$ 时：
+\[
+f^*(1) = 1 + \frac{1}{4 - \frac{1}{3}} = \frac{14}{11} = \frac{4}{22/7}.
+\]
+拉马努金第二公式在 $h = 1$ 处同样给出 $1 + \frac{3}{10 + \sqrt{1}} = \frac{14}{11}$。两者因此共享相同的极扁极限相对误差：
+\[
+e_{\lim} = \left|\frac{14/11 - 4/\pi}{4/\pi}\right| = 1 - \frac{7\pi}{22} = \frac{7}{22}\left(\frac{22}{7} - \pi\right) \approx 4.023375 \times 10^{-4}.
+\]
+由于 $f^*(h)$ 在内部的最大正偏差 $+1.965\times 10^{-4}$ 不到 $e_{\lim}$ 的一半，整个定义域 $h \in [0, 1)$ 上满足：
+\[
+\max_{h \in [0,1)} \left|\frac{f^*(h) - f(h)}{f(h)}\right| = 1 - \frac{7\pi}{22} \approx 4.0234 \times 10^{-4}.
+\]
+
+\section{数值验证与经典公式对比}
+
+实验在均匀加密网格（20,001 点，$h \in [0, 0.999999]$）上完成，结果见表~\ref{tab:compare} 与表~\ref{tab:spot}（全部可由 \texttt{ellipse\_sr/verify\_paper.py} 复现）。
+
+\begin{table}[H]
+\centering
+\caption{不同近似公式在 $h \in [0, 0.999999]$ 均匀网格上的全局精度对比}
+\label{tab:compare}
+\begin{tabular}{@{}lrcrrr@{}}
+\toprule
+公式 & 节点数 & 含 $\sqrt{\cdot}$ & $f(1)$ & 全局 $\max|\text{rel}|$ & 均匀 $\text{RMSE}$ \\
+\midrule
+$1 + h/4$（Hudson--Lipka） & 5 & 否 & $1.250000$ & $1.8252\times 10^{-2}$ & $7.6935\times 10^{-3}$ \\
+Padé $[1/1]$（Selmer）：$\frac{16+3h}{16-h}$ & --- & 否 & $1.266666$ & $5.1623\times 10^{-3}$ & $1.7127\times 10^{-3}$ \\
+Ramanujan I：$3 - \sqrt{4-h}$ & 7 & 是 & $1.267949$ & $4.1550\times 10^{-3}$ & $1.3361\times 10^{-3}$ \\
+Padé $[2/1]$：$\frac{64-3h^2}{64-16h}$ & --- & 否 & $1.270833$ & $1.8898\times 10^{-3}$ & $5.1000\times 10^{-4}$ \\
+Padé $[2/2]$（Jacobsen--Waadeland） & --- & 否 & $1.272109$ & $8.8804\times 10^{-4}$ & $2.0300\times 10^{-4}$ \\
+Padé $[3/2]$ & --- & 否 & $1.272653$ & $4.6010\times 10^{-4}$ & $9.0639\times 10^{-5}$ \\
+Ramanujan II：$1 + \frac{3h}{10+\sqrt{4-3h}}$ & 14 & 是 & $1.272727$ & $\mathbf{4.0233\times 10^{-4}}$ & $\mathbf{8.0260\times 10^{-5}}$ \\
+$\mathbf{f^*(h) = 1 + \frac{h}{4 - \frac{h}{4 - h}}}$ & \textbf{9} & \textbf{否} & $\mathbf{1.272727}$ & $\mathbf{4.0233\times 10^{-4}}$ & $1.1820\times 10^{-4}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{典型轴比 $a:b$ 下 $f^*(h)$ 与拉马努金第二公式的有符号相对误差对比}
+\label{tab:spot}
+\begin{tabular}{@{}lrrrc@{}}
+\toprule
+轴比 $a:b$ & $h$ & $f^*(h)$ 相对误差 & Ramanujan II 相对误差 & 更优者 \\
+\midrule
+$1:1$（圆） & $0.000000$ & $0$ & $0$ & 并列 \\
+$4:3$ & $0.020408$ & $+8.2575\times 10^{-9}$ & $-8.3506\times 10^{-14}$ & Ramanujan II \\
+$2:1$ & $0.111111$ & $+1.2981\times 10^{-6}$ & $-4.5596\times 10^{-10}$ & Ramanujan II \\
+$3:1$ & $0.250000$ & $+1.4021\times 10^{-5}$ & $-3.2977\times 10^{-8}$ & Ramanujan II \\
+$5:1$ & $0.444444$ & $+6.9853\times 10^{-5}$ & $-8.5141\times 10^{-7}$ & Ramanujan II \\
+$10:1$ & $0.669421$ & $+1.7577\times 10^{-4}$ & $-1.1558\times 10^{-5}$ & Ramanujan II \\
+$20:1$ & $0.818594$ & $+1.8043\times 10^{-4}$ & $-5.2394\times 10^{-5}$ & Ramanujan II \\
+$50:1$ & $0.923106$ & $\mathbf{+1.3558\times 10^{-5}}$ & $-1.5536\times 10^{-4}$ & $\mathbf{f^*}$ \\
+$100:1$ & $0.960788$ & $\mathbf{-1.3469\times 10^{-4}}$ & $-2.3898\times 10^{-4}$ & $\mathbf{f^*}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{paper_error_compare.png}
+\caption{(a) $f^*(h)$ 与经典 Padé 逼近、拉马努金第一/第二公式在 $h \in [0, 0.9999]$ 上的绝对相对误差对比；(b) 有符号相对误差显示 $f^*(h)$ 在 $h \approx 0.9273$ 过零并形成正负抵消，在 $h > 0.8853$ 后逐点精度超越拉马努金第二公式。}
+\label{fig:err}
+\end{figure}
+
+\section{发现过程与适用建议}
+
+该公式并非由人工推导 Padé 逼近获得，而是按如下三步迭代发现：
+\begin{enumerate}
+  \item \textbf{无量纲遗传编程（\texttt{evolve\_ellipse.py}）：} 以 \texttt{scipy.special.ellipe} 为真值、对 $h \to 1$ 几何加密采样，初步进化出高精度长小数连分数（$\max|\text{rel}|$ 达 $4.59\times 10^{-6}\sim 1.97\times 10^{-5}$）；
+  \item \textbf{常数网格约束与算子代价惩罚（\texttt{evolve\_easy.py}）：} 将所有常数强制约束在 $1/4$ 步长网格上，并重罚 \texttt{sqrt} 与除法，自动发现纯整数表达式 $1 + \frac{h}{5 - \frac{4}{4-h}}$（11 节点，$\max|\text{rel}| = 4.014\times 10^{-4}$）；
+  \item \textbf{结构化极简搜索与代数化简（\texttt{search\_compact.py}）：} 通过恒等变换 $5 - \frac{4}{4-h} \equiv 4 - \frac{h}{4-h}$，将其压缩至 9 节点、仅含整数 $1$ 和 $4$ 的最终形态 $f^*(h)$。
+\end{enumerate}
+
+\textbf{适用边界与选型建议：}
+\begin{itemize}
+  \item \textbf{极简记忆、无开方、嵌入式/手算/脚本快速估算，或极扁椭圆（$a:b > 32$）：} 首选 $f^*(h)$，全局误差严格不超过 $0.0402\%$；
+  \item \textbf{中等偏心率椭圆（$a:b < 32$）且不介意一次 \texttt{sqrt}：} 拉马努金第二公式的局部误差低 1--5 个数量级；
+  \item \textbf{极限精度且不介意浮点常数：} 可使用同系列进化得到的 15 节点无开方连分数（$\max|\text{rel}| = 1.97\times 10^{-5}$）或直接调用 \texttt{scipy.special.ellipe}。
+\end{itemize}
+
+\section*{人工智能（AI）使用声明}
+\addcontentsline{toc}{section}{人工智能（AI）使用声明}
+
+本研究与成稿过程中使用了生成式人工智能（AI）辅助工具，具体用途与边界如下：
+\begin{enumerate}
+  \item \textbf{代码编写与实验执行：} 符号回归脚本（\texttt{evolve\_ellipse.py}、\texttt{evolve\_easy.py}）、结构化极简搜索脚本（\texttt{search\_compact.py}）以及精确验证与绘图脚本（\texttt{verify\_paper.py}）的设计、编写与运行均在 AI 辅助下完成；
+  \item \textbf{公式推导、化简与文献初检：} 主公式的代数等价变形、Gauss--Kummer 级数展开与 Padé 逼近对比、连分数系数计算，以及公开网页文献查重（arXiv、ebyte.it、numericana.com、ResearchGate、Wikipedia 等）均由 AI 协助完成；
+  \item \textbf{文稿撰写与排版：} 论文初稿文字、Markdown 与 LaTeX 排版及图表生成均由 AI 协助完成。
+\end{enumerate}
+
+\textbf{核验与局限说明：} 文中全部数值结论、有理数展开系数与对比图表均已通过本地 Python 脚本（\texttt{numpy}、\texttt{scipy}、\texttt{fractions}）实际运行复现核验；公开文献查重仅代表检索时点可访问网络资源的初筛结果，不等同于人工学术数据库（如 MathSciNet、zbMATH）的穷尽式查新。作者对本文内容的审阅与最终发布承担责任。
+
+\begin{thebibliography}{9}
+\bibitem{ram1914} S. Ramanujan, \emph{Modular equations and approximations to $\pi$}, Quart. J. Math. 45 (1914), 350--372.
+\bibitem{sykora} S. Sýkora, \emph{Approximations of Ellipse Perimeters}, Stan's Library (ebyte.it), 2005--2019.
+\bibitem{michon} G. P. Michon, \emph{Perimeter of an Ellipse}, Numericana.com.
+\bibitem{villarino} M. B. Villarino, \emph{Ramanujan's perimeter of an ellipse}, arXiv:math/0506384 (2005).
+\bibitem{code} 复现代码与数据（位于 \texttt{ellipse\_sr/}）：\texttt{evolve\_ellipse.py}、\texttt{evolve\_easy.py}、\texttt{search\_compact.py}、\texttt{verify\_paper.py} 及配图 \texttt{paper\_error\_compare.png}。
+\end{thebibliography}
+
+\end{document}
